@@ -1,8 +1,8 @@
-# 🤖 Claude Code エージェント通信システム
+# 🤖 OpenAI Codex エージェント通信システム
 
 複数のAIが協力して働く、まるで会社のような開発システムです
 https://github.com/Akira-Papa/Claude-Code-Communication#
-からFolkして使わせていただいております。感謝。
+からFolkしてCodex向けに直して使わせていただいております。感謝。
 
 ## 🧩 Webエンジニアあるあるジェネレーター（TypeScript）
 
