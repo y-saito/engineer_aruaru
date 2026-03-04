@@ -1,4 +1,5 @@
 import { slots, templates, Template } from "./rules";
+import { openstackHistoricalPosts } from "./openstackCorpus";
 
 export type GenerateOptions = {
   count?: number;
@@ -17,12 +18,148 @@ export type GenerateStats = {
 
 export type GenerateResult = {
   items: string[];
+  scoredItems: ScoredEpisode[];
   stats: GenerateStats;
+};
+
+export type ScoredEpisode = {
+  text: string;
+  aruaruScore: number;
 };
 
 type Rng = () => number;
 
 const DEFAULT_COUNT = 10;
+const TOKEN_REGEX = /[A-Za-z0-9]+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+/gu;
+const NOISE_TOKEN_REGEX = /^[0-9]+$/;
+const ROUND_SCALE = 100;
+
+type CorpusSignature = {
+  tokenSet: Set<string>;
+  weightedTokenTotal: number;
+};
+
+const normalizeText = (text: string): string => {
+  return text.normalize("NFKC").toLowerCase();
+};
+
+const tokenize = (text: string): string[] => {
+  const normalized = normalizeText(text);
+  const tokens = normalized.match(TOKEN_REGEX) ?? [];
+  return tokens.filter((token) => token.length >= 2 && !NOISE_TOKEN_REGEX.test(token));
+};
+
+const setIntersectionSize = <T,>(a: Set<T>, b: Set<T>): number => {
+  let hit = 0;
+  const [small, large] = a.size < b.size ? [a, b] : [b, a];
+  for (const value of small) {
+    if (large.has(value)) {
+      hit += 1;
+    }
+  }
+  return hit;
+};
+
+const buildTokenWeightMap = (corpusTokens: string[][]): Map<string, number> => {
+  const docFreq = new Map<string, number>();
+  for (const postTokens of corpusTokens) {
+    const uniqueTokens = new Set(postTokens);
+    for (const token of uniqueTokens) {
+      docFreq.set(token, (docFreq.get(token) ?? 0) + 1);
+    }
+  }
+
+  const docCount = corpusTokens.length;
+  const weights = new Map<string, number>();
+  for (const [token, df] of docFreq.entries()) {
+    const idf = Math.log((docCount + 1) / (df + 1)) + 1;
+    weights.set(token, idf);
+  }
+  return weights;
+};
+
+const CORPUS_TOKEN_ROWS = openstackHistoricalPosts.map((text) => tokenize(text));
+const CORPUS_TOKEN_WEIGHTS = buildTokenWeightMap(CORPUS_TOKEN_ROWS);
+const CORPUS_SIGNATURES: CorpusSignature[] = CORPUS_TOKEN_ROWS.map((tokens) => {
+  const tokenSet = new Set(tokens);
+  let weightedTokenTotal = 0;
+  for (const token of tokenSet) {
+    weightedTokenTotal += CORPUS_TOKEN_WEIGHTS.get(token) ?? 1;
+  }
+  return { tokenSet, weightedTokenTotal };
+});
+const CORPUS_VOCAB = new Set(CORPUS_TOKEN_WEIGHTS.keys());
+
+const hashText = (text: string): number => {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+};
+
+const round2 = (value: number): number => {
+  return Math.round(value * ROUND_SCALE) / ROUND_SCALE;
+};
+
+export const scoreAruAruEpisode = (episode: string, seed?: number | string): number => {
+  const tokens = tokenize(episode);
+  const tokenSet = new Set(tokens);
+  if (tokenSet.size === 0) {
+    return 0;
+  }
+
+  let weightedTokenTotal = 0;
+  let weightedCorpusOverlap = 0;
+  for (const token of tokenSet) {
+    const weight = CORPUS_TOKEN_WEIGHTS.get(token) ?? 1;
+    weightedTokenTotal += weight;
+    if (CORPUS_VOCAB.has(token)) {
+      weightedCorpusOverlap += weight;
+    }
+  }
+
+  const weightedOverlapRate =
+    weightedTokenTotal === 0 ? 0 : weightedCorpusOverlap / weightedTokenTotal;
+
+  let maxJaccard = 0;
+  let bestWeightedRate = 0;
+  for (const signature of CORPUS_SIGNATURES) {
+    const intersection = setIntersectionSize(tokenSet, signature.tokenSet);
+    const union = tokenSet.size + signature.tokenSet.size - intersection;
+    const jaccard = union === 0 ? 0 : intersection / union;
+    if (jaccard > maxJaccard) {
+      maxJaccard = jaccard;
+    }
+
+    let weightedIntersection = 0;
+    for (const token of tokenSet) {
+      if (signature.tokenSet.has(token)) {
+        weightedIntersection += CORPUS_TOKEN_WEIGHTS.get(token) ?? 1;
+      }
+    }
+    const weightedRate =
+      signature.weightedTokenTotal === 0 ? 0 : weightedIntersection / signature.weightedTokenTotal;
+    if (weightedRate > bestWeightedRate) {
+      bestWeightedRate = weightedRate;
+    }
+  }
+
+  const seedText = seed === undefined ? "default-seed" : String(seed);
+  const tieBreaker = (hashText(`${seedText}::${normalizeText(episode)}`) % 21) / 1000;
+  const rawScore =
+    100 * (maxJaccard * 0.45 + bestWeightedRate * 0.35 + weightedOverlapRate * 0.2 + tieBreaker);
+
+  return Math.max(0, Math.min(100, round2(rawScore)));
+};
+
+const scoreEpisodes = (items: string[], seed?: number | string): ScoredEpisode[] => {
+  return items.map((text) => ({
+    text,
+    aruaruScore: scoreAruAruEpisode(text, seed),
+  }));
+};
 
 const createSeededRng = (seed: number | string): Rng => {
   const seedText = typeof seed === "number" ? seed.toString() : seed;
@@ -111,8 +248,10 @@ export const generateAruAru = (options: GenerateOptions = {}): GenerateResult =>
   }
 
   const uniqueCount = new Set(items).size;
+  const scoredItems = scoreEpisodes(items, options.seed);
   return {
     items,
+    scoredItems,
     stats: {
       requested: count,
       generated: items.length,

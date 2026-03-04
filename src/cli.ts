@@ -50,12 +50,18 @@ const main = (): void => {
   const result = generateAruAru({ count: options.count, seed: options.seed, unique: true });
 
   if (options.json) {
-    console.log(JSON.stringify(result, null, 2));
+    const episodes = result.scoredItems.map((item) => ({
+      episode: item.text,
+      text: item.text,
+      score: item.aruaruScore,
+    }));
+    console.log(JSON.stringify({ ...result, episodes }, null, 2));
     return;
   }
 
-  result.items.forEach((item, index) => {
-    console.log(`${index + 1}. ${item}`);
+  result.scoredItems.forEach((item, index) => {
+    console.log(`${index + 1}. ${item.text}`);
+    console.log(`   あるある度: ${item.aruaruScore}`);
   });
 };
 
