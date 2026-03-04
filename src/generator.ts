@@ -33,11 +33,11 @@ const DEFAULT_COUNT = 10;
 const TOKEN_REGEX = /[A-Za-z0-9]+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+/gu;
 const NOISE_TOKEN_REGEX = /^[0-9]+$/;
 const ROUND_SCALE = 100;
-const SCORE_BASELINE = 15;
-const SCORE_SPAN = 72;
-const SCORE_GAMMA = 0.68;
-const SCORE_TIEBREAKER_MAX = 4;
-const SCORE_MAX_CAP = 92;
+const SCORE_BASELINE = 22;
+const SCORE_SPAN = 66;
+const SCORE_GAMMA = 0.62;
+const SCORE_TIEBREAKER_MAX = 3;
+const SCORE_MAX_CAP = 93;
 
 type CorpusSignature = {
   tokenSet: Set<string>;

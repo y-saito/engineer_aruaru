@@ -57,13 +57,14 @@ npm run aruaru -- --space
 - スコア関数: `scoreAruAruEpisode`（`src/generator.ts`）
 - 基準データ: `src/openstackCorpus.ts` の `openstackHistoricalPosts`
 - 算出要素:
-  - コーパス語彙との重み付き重複率
   - 各コーパス文との最大Jaccard類似度
   - 各コーパス文との最大重み付き重複率
+  - コーパス語彙との重み付き重複率
 - 正規化:
   - 類似度合成値にガンマ補正をかけ、低スコアへの偏りを緩和
+  - `SCORE_BASELINE` と `SCORE_SPAN` でレンジを調整し、`SCORE_MAX_CAP` で上限を制御
   - シード+文面ハッシュ由来の微小タイブレークを加算（同一seed・同一文で再現）
-  - 最終スコアは 0-100 に収まるようにクランプ（現設定上限: 92）
+  - 最終スコアは 0-100 に収まるようにクランプ（現設定上限: 93）
 
 ### 成功基準の簡易チェック
 ```bash

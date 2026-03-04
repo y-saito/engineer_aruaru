@@ -50,8 +50,8 @@ const main = (): void => {
   const result = generateAruAru({ count: options.count, seed: options.seed, unique: true });
 
   if (options.json) {
-    const episodes = result.scoredItems.map((item) => ({
-      episode: item.text,
+    const episodes = result.scoredItems.map((item, index) => ({
+      episode: index + 1,
       text: item.text,
       score: item.aruaruScore,
     }));
