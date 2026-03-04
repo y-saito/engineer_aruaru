@@ -64,8 +64,14 @@ send_message() {
     
     echo "📤 送信中: $target ← '$message'"
     
-    # Claude Codeのプロンプトを一度クリア
-    tmux send-keys -t "$target" C-c
+    # 入力中の行をクリア（CodexだとC-cで終了するため避ける）
+    local current_cmd
+    current_cmd=$(tmux display-message -p -t "$target" "#{pane_current_command}")
+    if [[ "$current_cmd" == "claude" ]]; then
+        tmux send-keys -t "$target" C-c
+    else
+        tmux send-keys -t "$target" C-u
+    fi
     sleep 0.3
     
     # メッセージ送信
