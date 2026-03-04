@@ -33,6 +33,11 @@ const DEFAULT_COUNT = 10;
 const TOKEN_REGEX = /[A-Za-z0-9]+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+/gu;
 const NOISE_TOKEN_REGEX = /^[0-9]+$/;
 const ROUND_SCALE = 100;
+const SCORE_BASELINE = 15;
+const SCORE_SPAN = 72;
+const SCORE_GAMMA = 0.68;
+const SCORE_TIEBREAKER_MAX = 4;
+const SCORE_MAX_CAP = 92;
 
 type CorpusSignature = {
   tokenSet: Set<string>;
@@ -147,11 +152,14 @@ export const scoreAruAruEpisode = (episode: string, seed?: number | string): num
   }
 
   const seedText = seed === undefined ? "default-seed" : String(seed);
-  const tieBreaker = (hashText(`${seedText}::${normalizeText(episode)}`) % 21) / 1000;
-  const rawScore =
-    100 * (maxJaccard * 0.45 + bestWeightedRate * 0.35 + weightedOverlapRate * 0.2 + tieBreaker);
+  const similarityCore =
+    maxJaccard * 0.2 + bestWeightedRate * 0.35 + weightedOverlapRate * 0.45;
+  const normalizedCore = Math.pow(Math.max(0, Math.min(1, similarityCore)), SCORE_GAMMA);
+  const tieBreaker =
+    ((hashText(`${seedText}::${normalizeText(episode)}`) % 21) / 20) * SCORE_TIEBREAKER_MAX;
+  const rawScore = SCORE_BASELINE + normalizedCore * SCORE_SPAN + tieBreaker;
 
-  return Math.max(0, Math.min(100, round2(rawScore)));
+  return Math.max(0, Math.min(SCORE_MAX_CAP, round2(rawScore)));
 };
 
 const scoreEpisodes = (items: string[], seed?: number | string): ScoredEpisode[] => {
